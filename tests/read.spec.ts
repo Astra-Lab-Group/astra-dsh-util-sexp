@@ -164,6 +164,26 @@ describe('readAll syntax errors', () => {
     assert.equal(error.offset, 3)
     assert.equal(error.name, 'SexpSyntaxError')
   })
+
+  it('rejects a # comment line instead of reading it as symbols', () => {
+    // `#` is Scheme's reader-macro prefix; a `#`-prefixed line is not a comment
+    // and Guile refuses the document. Reading it as a symbol is the silent
+    // failure: the header becomes one top-level symbol per word, so a document
+    // with one `(registry …)` form reports hundreds.
+    const error = rejects('# header line\n(registry (meta))', /unsupported # form/)
+    assert.equal(error.offset, 0)
+  })
+
+  it('rejects the # forms this reader does not implement', () => {
+    for (const text of ['#| block |#', '#;(a 1)', '#(1 2)', '#tru', '#']) {
+      rejects(text, /unsupported # form/)
+    }
+  })
+
+  it('still reads #t and #f as booleans', () => {
+    assert.equal(only('#t'), true)
+    assert.equal(only('#f'), false)
+  })
 })
 
 describe('accessors', () => {
