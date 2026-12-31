@@ -88,6 +88,19 @@ function readAtom(state: ReaderState): SexpSymbol | number | boolean {
   const token = state.text.slice(start, state.index)
   if (token === '#t') return true
   if (token === '#f') return false
+  // `#` is Scheme's reader-macro prefix, not a symbol character: `#|…|#` is a
+  // block comment, `#;` a datum comment, `#(…)` a vector, and `#` at the start
+  // of a line is not a comment at all — a document written with `#` comment
+  // lines is unreadable by Guile ("Unknown # object"). Reading such a token as
+  // a symbol is the silent failure: `# header` becomes two top-level symbols,
+  // so a 32-line header turns one `(registry …)` form into 245. Refuse it and
+  // name the token, so the author sees what the reader will not accept.
+  if (token.startsWith('#')) {
+    throw new SexpSyntaxError(
+      `unsupported # form ${JSON.stringify(token)}; # is Scheme's reader-macro prefix, not a comment (use ; for comments)`,
+      start,
+    )
+  }
   if (/^-?\d+$/.test(token)) return Number.parseInt(token, 10)
   if (/^-?\d+\.\d+$/.test(token)) return Number.parseFloat(token)
   return { kind: 'symbol', value: token }
